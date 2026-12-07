@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Wall Arcade</title>
-<script>window.IS_PAD=/^#j/i.test(location.hash);if(window.IS_PAD)document.documentElement.className="padmode"</script>
+<script>window.IS_PAD=/^#j/i.test(location.hash);if(window.IS_PAD){document.documentElement.className="padmode";document.querySelector('meta[name=viewport]').setAttribute("content","width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover")}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -776,7 +776,9 @@ requestAnimationFrame(frame);
 <div id="pad">
 <style>
 #pad{display:none}html.padmode #pad{display:flex;position:fixed;inset:0;flex-direction:column;background:#04050a;color:#f1f3ff;touch-action:none;--pc:#35e0ff}
-html.padmode,html.padmode body{background:#04050a;overscroll-behavior:none;-webkit-touch-callout:none}
+html.padmode,html.padmode body{background:#04050a;overscroll-behavior:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;touch-action:none}
+html.padmode #pctl,html.padmode #pctl *{touch-action:none;-webkit-user-select:none;user-select:none}
+#pjoin{touch-action:manipulation}
 #pjoin{margin:auto;width:min(420px,92vw);text-align:center;padding:20px}
 #pjoin h1{font-size:40px;margin:0 0 4px}#pjoin p{color:#c9cde4;margin:0 0 16px}
 #pjIn{width:100%;font:700 48px/1 "Chakra Petch",sans-serif;text-align:center;letter-spacing:.25em;text-transform:uppercase;background:#0f1220;color:#ffd23f;border:3px solid #252a42;border-radius:16px;padding:14px 8px;margin-bottom:14px}
@@ -794,7 +796,7 @@ html.padmode,html.padmode body{background:#04050a;overscroll-behavior:none;-webk
 .pb{width:min(26vw,26vh,150px);aspect-ratio:1;border-radius:50%;font:700 20px "Chakra Petch",sans-serif;border:4px solid;background:#0f1220;touch-action:none;display:grid;place-items:center;user-select:none;-webkit-user-select:none}
 #pbB{border-color:#ff3fa4;color:#ff3fa4;margin-bottom:40px}#pbA{border-color:#7dff6a;color:#7dff6a}
 .pb.on{color:#000!important}#pbB.on{background:#ff3fa4}#pbA.on{background:#7dff6a}
-@media (orientation:portrait){#pzone{flex-direction:column-reverse;justify-content:space-evenly}#pbB{margin-bottom:0}}
+@media (orientation:portrait){html.padmode #pctl{position:fixed;top:0;left:100vw;width:100vh;width:100dvh;height:100vw;transform:rotate(90deg);transform-origin:top left}}
 </style>
 <div id="pjoin">
  <h1>Wall Arcade</h1>
@@ -827,7 +829,8 @@ let nick='';
 function join(){code=$('#pjIn').value.trim().toUpperCase();nick=$('#pjName').value.trim().slice(0,12);if(!nick){st('Type a nickname first.');$('#pjName').focus();return}if(code.length!=4){st('The code is 4 letters.');return}
  try{localStorage.setItem('wallarcade_nick',nick)}catch(e){}
  if(typeof Peer=='undefined'){st('Can\'t load the connection library. Check the phone has internet.');return}
- try{document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}
+ document.activeElement&&document.activeElement.blur();
+ try{const fs=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();if(fs&&fs.then)fs.then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})).catch(()=>{})}catch(e){}
  try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>lock=l).catch(()=>{})}catch(e){}
  st('Connecting…');if(peer)try{peer.destroy()}catch(e){}
  peer=new Peer({debug:0});
@@ -844,7 +847,8 @@ function join(){code=$('#pjIn').value.trim().toUpperCase();nick=$('#pjName').val
 function show(on){$('#pjoin').classList.toggle('hide',on);$('#pctl').classList.toggle('hide',!on)}
 $('#pjGo').onclick=join;$('#pjIn').addEventListener('keydown',e=>{if(e.key=='Enter')join()});
 const dp=$('#dpad'),dirs={u:dp.querySelector('.u'),d:dp.querySelector('.d'),l:dp.querySelector('.l'),r:dp.querySelector('.r')};
-function dpSet(e){const r=dp.getBoundingClientRect(),dx=(e.clientX-r.left-r.width/2)/(r.width/2),dy=(e.clientY-r.top-r.height/2)/(r.height/2);
+const portrait=matchMedia('(orientation:portrait)');
+function dpSet(e){const r=dp.getBoundingClientRect(),sx=(e.clientX-r.left-r.width/2)/(r.width/2),sy=(e.clientY-r.top-r.height/2)/(r.height/2),rot=portrait.matches,dx=rot?sy:sx,dy=rot?-sx:sy;
  const nx=dx>.28?1:dx<-.28?-1:0,nu=dy<-.45?1:0,nd=dy>.45?1:0;if(nx!=S.x||nu!=S.u||nd!=S.d){if(nx!=S.x&&nx)vib(8);S.x=nx;S.u=nu;S.d=nd;paint();send()}}
 function dpOff(){S.x=0;S.u=0;S.d=0;paint();send()}
 function paint(){dirs.l.classList.toggle('on',S.x<0);dirs.r.classList.toggle('on',S.x>0);dirs.u.classList.toggle('on',!!S.u);dirs.d.classList.toggle('on',!!S.d)}
@@ -855,6 +859,9 @@ dp.addEventListener('pointermove',e=>{if(e.buttons||e.pointerType=='touch')dpSet
  b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(x){}S[k]=1;b.classList.add('on');vib(15);send()});
  ['pointerup','pointercancel'].forEach(n=>b.addEventListener(n,()=>{S[k]=0;b.classList.remove('on');send()}))});
 document.addEventListener('contextmenu',e=>e.preventDefault());
+['gesturestart','gesturechange','dblclick'].forEach(n=>document.addEventListener(n,e=>e.preventDefault(),{passive:false}));
+document.addEventListener('touchmove',e=>{if(e.touches.length>1||!e.target.closest('#pjoin'))e.preventDefault()},{passive:false});
+let lastT=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lastT<350&&!e.target.closest('input'))e.preventDefault();lastT=n},{passive:false});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&lock===null)try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>lock=l).catch(()=>{})}catch(e){}});
 }
 </script>
